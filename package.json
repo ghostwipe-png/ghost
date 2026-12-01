@@ -1,0 +1,45 @@
+{
+  "name": "ghost-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm run css:build && wrangler dev",
+    "start": "pnpm run css:build && wrangler deploy --dry-run",
+    "build": "pnpm run css:build && tsc --noEmit",
+    "css:build": "tailwindcss -i ./src/styles/input.css -o ./public/styles.css --minify",
+    "css:watch": "tailwindcss -i ./src/styles/input.css -o ./public/styles.css --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:migrate": "wrangler d1 migrations apply ghost-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply ghost-db --remote",
+    "db:seed": "tsx scripts/seed.ts",
+    "openapi:gen": "tsx scripts/generate-openapi.ts",
+    "bundle:check": "tsx scripts/check-bundle-size.ts",
+    "deploy": "pnpm run css:build && pnpm run typecheck && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "marked": "^15.0.4",
+    "sanitize-html": "^2.14.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.6.5",
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "@playwright/test": "^1.49.1",
+    "@types/sanitize-html": "^2.12.7",
+    "eslint": "^9.16.0",
+    "prettier": "^3.4.2",
+    "tailwindcss": "^3.4.16",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wrangler": "^3.93.0"
+  }
+}

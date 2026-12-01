@@ -1,0 +1,10 @@
+{
+  "name": "Ghost — Discover, Review & Ship APIs",
+  "short_name": "Ghost",
+  "description": "Developer project directory with structured reviews, donations, and public/private APIs.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#4f46e5",
+  "icons": []
+}

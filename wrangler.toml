@@ -1,0 +1,45 @@
+name = "ghost-platform"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = false
+
+[vars]
+APP_NAME = "Ghost"
+APP_URL = "https://ghost-platform.opinionplus.workers.dev"
+GOOGLE_CLIENT_ID = "231253521775-futlshn1i4ef05d3307b68i8tg2r8tgk.apps.googleusercontent.com"
+GITHUB_CLIENT_ID = "Iv23lieV97SUmS3hDZab"
+ENVIRONMENT = "production"
+EMAIL_PROVIDER_MODE = "console"
+EMAIL_FROM = "noreply@ghost.local"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGZh0oY5oYWZCg3i"
+FEATURE_STATUS_DASHBOARD = "true"
+FEATURE_PROXY_GATEWAY = "true"
+FEATURE_AUTO_TIP_DRY_RUN = "false"
+FEATURE_WEBHOOKS = "true"
+FEATURE_EMBEDS = "true"
+FEATURE_REPUTATION = "true"
+FEATURE_BADGES = "true"
+FEATURE_TEAMS = "true"
+FEATURE_ADVANCED_SEARCH = "true"
+FEATURE_ANALYTICS = "true"
+FEATURE_ONBOARDING = "true"
+FEATURE_I18N = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ghost-db"
+database_id = "157f079b-110c-401a-8f59-5634150b49bd"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "ghost-media"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "b049839bbae64522ba37937bd1f444ab"

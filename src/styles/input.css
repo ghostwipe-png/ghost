@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200;
+  }
+}
+
+.prose-ghost h1,
+.prose-ghost h2,
+.prose-ghost h3 {
+  @apply font-semibold text-white mt-6 mb-3;
+}
+.prose-ghost h1 {
+  @apply text-2xl;
+}
+.prose-ghost h2 {
+  @apply text-xl;
+}
+.prose-ghost h3 {
+  @apply text-lg;
+}
+.prose-ghost p {
+  @apply my-3 leading-relaxed text-slate-300;
+}
+.prose-ghost ul {
+  @apply list-disc pl-6 my-3 space-y-1 text-slate-300;
+}
+.prose-ghost ol {
+  @apply list-decimal pl-6 my-3 space-y-1 text-slate-300;
+}
+.prose-ghost code {
+  @apply px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-sm font-mono;
+}
+.prose-ghost pre {
+  @apply p-4 rounded-xl bg-slate-900 border border-slate-800 overflow-x-auto my-4;
+}
+.prose-ghost pre code {
+  @apply bg-transparent p-0 text-slate-200;
+}
+.prose-ghost a {
+  @apply text-emerald-400 underline hover:text-emerald-300;
+}
+.prose-ghost blockquote {
+  @apply border-l-4 border-slate-700 pl-4 italic text-slate-400 my-4;
+}
