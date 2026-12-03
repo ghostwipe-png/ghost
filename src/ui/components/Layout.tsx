@@ -1,4 +1,5 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
+import { Footer } from "../../components/layout/Footer";
 import { ReportModal } from "./ReportModal";
 import { ToastHost } from "./Toast";
 
@@ -143,21 +144,9 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           </div>
         </header>
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-8 pb-24 md:pb-8">{children}</main>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-8 pb-12">{children}</main>
 
-        <footer className="border-t border-slate-900 pt-8 pb-24 md:pb-8 text-center text-xs text-slate-500">
-          <div className="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4">
-            <span>Ghost Edge Developer Platform</span>
-            <div className="flex items-center gap-4">
-              <a href="/api/v1/openapi.json" className="hover:text-slate-300">
-                OpenAPI 3.1
-              </a>
-              <a href="/sitemap.xml" className="hover:text-slate-300">
-                Sitemap
-              </a>
-            </div>
-          </div>
-        </footer>
+        <Footer />
 
         {/* Android PWA bottom navigation */}
         <nav
