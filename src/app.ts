@@ -85,7 +85,32 @@ export function createApp() {
   app.use("*", csrfMiddleware);
   app.use("*", optionalAuthMiddleware);
 
+  app.use("*", async (c, next) => {
+    const start = Date.now();
+    await next();
+
+    if (c.get("auth")) {
+      c.header("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    }
+
+    const durationMs = Date.now() - start;
+    if (durationMs > 1500 || c.res.status >= 500) {
+      console.log(
+        JSON.stringify({
+          level: c.res.status >= 500 ? "error" : "warn",
+          requestId: c.get("requestId"),
+          method: c.req.method,
+          path: new URL(c.req.url).pathname,
+          status: c.res.status,
+          durationMs,
+          userId: c.get("auth")?.user.id ?? null
+        })
+      );
+    }
+  });
+
   app.route("/healthz", healthzRoutes);
+  app.route("/api/v1/health", healthzRoutes);
   app.route("/api/v1/openapi.json", openapiRoutes);
   app.route("/api/v1/auth", authRoutes);
   app.route("/api/v1/users", usersRoutes);

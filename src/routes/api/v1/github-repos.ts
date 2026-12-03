@@ -71,6 +71,38 @@ function parseCachedRepos(raw: string | null): GitHubRepoSummary[] {
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchGitHubWithRetry(
+  endpoint: string,
+  headers: Record<string, string>,
+  maxRetries = 2
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(endpoint, {
+        headers,
+        signal: AbortSignal.timeout(8000)
+      });
+      if (attempt < maxRetries && [502, 503, 504].includes(res.status)) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("GitHub fetch failed");
+}
+
 githubReposRoutes.post("/connect", requireAuth, async (c) => {
   const user = c.get("auth")!.user;
   const body = (await c.req.json().catch(() => ({}))) as ConnectRequestBody;
@@ -90,7 +122,10 @@ githubReposRoutes.post("/connect", requireAuth, async (c) => {
   };
 
   await setUserGitHubConnection(c.env.KV, user.id, record);
-  await c.env.KV.delete(`github:repos:${user.id}`);
+  await Promise.all([
+    c.env.KV.delete(`github:repos:${user.id}`),
+    c.env.KV.delete(`github:cooldown:${user.id}`)
+  ]);
 
   return c.json({
     connected: true,
@@ -101,7 +136,10 @@ githubReposRoutes.post("/connect", requireAuth, async (c) => {
 githubReposRoutes.delete("/connect", requireAuth, async (c) => {
   const user = c.get("auth")!.user;
   await clearUserGitHubConnection(c.env.KV, user.id);
-  await c.env.KV.delete(`github:repos:${user.id}`);
+  await Promise.all([
+    c.env.KV.delete(`github:repos:${user.id}`),
+    c.env.KV.delete(`github:cooldown:${user.id}`)
+  ]);
   return c.json({ connected: false });
 });
 
@@ -119,6 +157,7 @@ githubReposRoutes.get("/repos", requireAuth, async (c) => {
   }
 
   const cacheKey = `github:repos:${user.id}`;
+  const cooldownKey = `github:cooldown:${user.id}`;
   const existingCached = parseCachedRepos(await c.env.KV.get(cacheKey));
 
   if (!refresh && existingCached.length > 0) {
@@ -126,6 +165,17 @@ githubReposRoutes.get("/repos", requireAuth, async (c) => {
       connected: true,
       login: conn.login,
       cached: true,
+      repos: existingCached
+    });
+  }
+
+  const inCooldown = await c.env.KV.get(cooldownKey);
+  if (inCooldown && existingCached.length > 0) {
+    return c.json({
+      connected: true,
+      login: conn.login,
+      cached: true,
+      stale: true,
       repos: existingCached
     });
   }
@@ -145,9 +195,43 @@ githubReposRoutes.get("/repos", requireAuth, async (c) => {
     ? "https://api.github.com/user/repos?sort=updated&per_page=50&affiliation=owner,collaborator"
     : `https://api.github.com/users/${encodeURIComponent(conn.login)}/repos?sort=updated&per_page=50&type=owner`;
 
-  const ghRes = await fetch(endpoint, { headers });
+  let ghRes: Response;
+  try {
+    ghRes = await fetchGitHubWithRetry(endpoint, headers);
+  } catch {
+    if (existingCached.length > 0) {
+      return c.json({
+        connected: true,
+        login: conn.login,
+        cached: true,
+        stale: true,
+        repos: existingCached
+      });
+    }
+    return c.json(
+      {
+        connected: true,
+        login: conn.login,
+        repos: [],
+        error: {
+          code: "GITHUB_TIMEOUT_OR_NETWORK",
+          message: "Timed out or failed connecting to GitHub API. Please try again."
+        }
+      },
+      504
+    );
+  }
+
+  const remaining = ghRes.headers.get("x-ratelimit-remaining");
+  if (remaining === "0") {
+    await c.env.KV.put(cooldownKey, "1", { expirationTtl: 120 });
+  }
+
   if (!ghRes.ok) {
     const status = ghRes.status;
+    if (status === 403 || status === 429) {
+      await c.env.KV.put(cooldownKey, "1", { expirationTtl: 120 });
+    }
     if (existingCached.length > 0) {
       return c.json({
         connected: true,

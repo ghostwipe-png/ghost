@@ -22,6 +22,7 @@ import { nowIso, todayUtcDateStr } from "../../../lib/time";
 import { validateOptionalUrl } from "../../../lib/url";
 import { createProjectSchema, updateProjectSchema } from "../../../lib/validators";
 import { requireAuth, requireScope, type AuthContext } from "../../../middleware/auth";
+import { idempotency } from "../../../middleware/idempotency";
 import { renderMarkdown } from "../../../services/markdown";
 import { computeRankScore } from "../../../services/ranking";
 import { importProjectFromGithub } from "../../../services/github-import";
@@ -52,6 +53,38 @@ function normalizeRepoInput(input: string): string {
   return `https://github.com/${cleaned}`;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeoutRetry(
+  url: string,
+  headers: Record<string, string>,
+  maxRetries = 2
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers,
+        signal: AbortSignal.timeout(8000)
+      });
+      if (attempt < maxRetries && [502, 503, 504].includes(res.status)) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await sleep(250 * (attempt + 1));
+        continue;
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Upstream GitHub fetch failed");
+}
+
 async function fetchPublicGithubRepos(
   username: string,
   githubToken?: string
@@ -69,9 +102,9 @@ async function fetchPublicGithubRepos(
     headers.Authorization = `Bearer ${githubToken}`;
   }
 
-  const res = await fetch(
+  const res = await fetchWithTimeoutRetry(
     `https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?type=owner&sort=updated&per_page=100`,
-    { headers }
+    headers
   );
 
   if (res.status === 404) {
@@ -81,22 +114,24 @@ async function fetchPublicGithubRepos(
     throw badRequest(`GitHub API error (${res.status}) while listing repositories`);
   }
 
-  const data = (await res.json()) as GitHubPublicRepoItem[];
-  return data.map((r) => ({
-    id: r.id,
-    name: r.name,
-    full_name: r.full_name,
-    description: r.description,
-    html_url: r.html_url,
-    homepage: r.homepage,
-    language: r.language,
-    stargazers_count: r.stargazers_count,
-    forks_count: r.forks_count,
-    private: r.private,
-    fork: r.fork,
-    archived: r.archived,
-    updated_at: r.updated_at
-  }));
+  const data = (await res.json().catch(() => [])) as GitHubPublicRepoItem[];
+  return Array.isArray(data)
+    ? data.map((r) => ({
+        id: r.id,
+        name: r.name,
+        full_name: r.full_name,
+        description: r.description,
+        html_url: r.html_url,
+        homepage: r.homepage,
+        language: r.language,
+        stargazers_count: r.stargazers_count,
+        forks_count: r.forks_count,
+        private: r.private,
+        fork: r.fork,
+        archived: r.archived,
+        updated_at: r.updated_at
+      }))
+    : [];
 }
 
 export function serializeProjectDto(p: ProjectWithOwner): PublicProjectDto {
@@ -226,6 +261,7 @@ projectsRoutes.post(
   "/import-github/batch",
   requireAuth,
   requireScope("projects:write"),
+  idempotency("projects:batch-import"),
   async (c) => {
     const auth = c.get("auth")!;
     const ownerRow = await findUserById(c.env.DB, auth.user.id);
@@ -246,12 +282,34 @@ projectsRoutes.post(
       throw badRequest("Maximum 25 repositories per batch import");
     }
 
-    const drafts = await Promise.all(
+    const settled = await Promise.allSettled(
       body.repos.map((r) => importProjectFromGithub(normalizeRepoInput(r), c.env.GITHUB_TOKEN))
     );
 
+    const drafts = settled
+      .filter(
+        (s): s is PromiseFulfilledResult<Awaited<ReturnType<typeof importProjectFromGithub>>> =>
+          s.status === "fulfilled"
+      )
+      .map((s) => s.value);
+
+    const failures = settled
+      .map((s, idx) =>
+        s.status === "rejected"
+          ? {
+              repo: body.repos![idx],
+              error: s.reason instanceof Error ? s.reason.message : "Failed to import repository"
+            }
+          : null
+      )
+      .filter((f): f is { repo: string; error: string } => f !== null);
+
+    if (drafts.length === 0) {
+      throw badRequest("Failed to import any of the requested repositories", { failures });
+    }
+
     if (!body.create) {
-      return c.json({ drafts });
+      return c.json({ drafts, failures });
     }
 
     const createdProjects: PublicProjectDto[] = [];
@@ -307,7 +365,7 @@ projectsRoutes.post(
       }
     }
 
-    return c.json({ drafts, created: createdProjects }, 201);
+    return c.json({ drafts, created: createdProjects, failures }, 201);
   }
 );
 
@@ -338,77 +396,83 @@ projectsRoutes.get("/:slug", async (c) => {
   });
 });
 
-projectsRoutes.post("/", requireAuth, requireScope("projects:write"), async (c) => {
-  const auth = c.get("auth")!;
-  const ownerRow = await findUserById(c.env.DB, auth.user.id);
-  if (!ownerRow) {
-    throw unauthorized("Authenticated user record not found. Please sign in again.");
-  }
-
-  const raw = await c.req.json().catch(() => null);
-  const parsed = createProjectSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw badRequest("Invalid project payload", parsed.error.flatten());
-  }
-
-  const slug = parsed.data.slug ?? slugify(parsed.data.title);
-  const existing = await findProjectBySlug(c.env.DB, slug);
-  if (existing && existing.owner_user_id === ownerRow.id) {
-    throw conflict("You already have a project with this slug");
-  }
-
-  const projectId = randomUuid();
-  const versionId = randomUuid();
-  const now = nowIso();
-
-  await insertProject(c.env.DB, {
-    id: projectId,
-    versionId,
-    ownerUserId: ownerRow.id,
-    teamId: null,
-    slug,
-    title: parsed.data.title,
-    tagline: parsed.data.tagline,
-    description: parsed.data.description,
-    techTags: parsed.data.tech_tags,
-    category: parsed.data.category,
-    coverImageUrl: validateOptionalUrl(parsed.data.cover_image_url),
-    galleryImages: parsed.data.gallery_images
-      .map((u) => validateOptionalUrl(u))
-      .filter((u): u is string => Boolean(u)),
-    demoUrl: validateOptionalUrl(parsed.data.demo_url),
-    repoUrl: validateOptionalUrl(parsed.data.repo_url),
-    visibility: parsed.data.visibility,
-    status: parsed.data.status,
-    donationUrl: parsed.data.donation_url ?? null,
-    version: parsed.data.version,
-    now
-  });
-
-  const initialRank = computeRankScore({
-    likes: 0,
-    comments: 0,
-    reviews: 0,
-    publishedAtIso: parsed.data.status === "published" ? now : null
-  });
-  await c.env.DB.prepare("UPDATE projects SET rank_score = ? WHERE id = ?")
-    .bind(initialRank, projectId)
-    .run();
-
-  const created = await findProjectById(c.env.DB, projectId);
-  if (created && parsed.data.status === "published") {
-    const flags = getFeatureFlags(c.env);
-    if (flags.webhooks) {
-      await enqueueWebhookEvent(c.env.DB, c.env.WEBHOOK_QUEUE, {
-        ownerUserId: ownerRow.id,
-        eventType: "project.published",
-        payload: { project_id: created.id, slug: created.slug, version: created.version }
-      });
+projectsRoutes.post(
+  "/",
+  requireAuth,
+  requireScope("projects:write"),
+  idempotency("projects:create"),
+  async (c) => {
+    const auth = c.get("auth")!;
+    const ownerRow = await findUserById(c.env.DB, auth.user.id);
+    if (!ownerRow) {
+      throw unauthorized("Authenticated user record not found. Please sign in again.");
     }
-  }
 
-  return c.json({ project: created ? serializeProjectDto(created) : null }, 201);
-});
+    const raw = await c.req.json().catch(() => null);
+    const parsed = createProjectSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw badRequest("Invalid project payload", parsed.error.flatten());
+    }
+
+    const slug = parsed.data.slug ?? slugify(parsed.data.title);
+    const existing = await findProjectBySlug(c.env.DB, slug);
+    if (existing && existing.owner_user_id === ownerRow.id) {
+      throw conflict("You already have a project with this slug");
+    }
+
+    const projectId = randomUuid();
+    const versionId = randomUuid();
+    const now = nowIso();
+
+    await insertProject(c.env.DB, {
+      id: projectId,
+      versionId,
+      ownerUserId: ownerRow.id,
+      teamId: null,
+      slug,
+      title: parsed.data.title,
+      tagline: parsed.data.tagline,
+      description: parsed.data.description,
+      techTags: parsed.data.tech_tags,
+      category: parsed.data.category,
+      coverImageUrl: validateOptionalUrl(parsed.data.cover_image_url),
+      galleryImages: parsed.data.gallery_images
+        .map((u) => validateOptionalUrl(u))
+        .filter((u): u is string => Boolean(u)),
+      demoUrl: validateOptionalUrl(parsed.data.demo_url),
+      repoUrl: validateOptionalUrl(parsed.data.repo_url),
+      visibility: parsed.data.visibility,
+      status: parsed.data.status,
+      donationUrl: parsed.data.donation_url ?? null,
+      version: parsed.data.version,
+      now
+    });
+
+    const initialRank = computeRankScore({
+      likes: 0,
+      comments: 0,
+      reviews: 0,
+      publishedAtIso: parsed.data.status === "published" ? now : null
+    });
+    await c.env.DB.prepare("UPDATE projects SET rank_score = ? WHERE id = ?")
+      .bind(initialRank, projectId)
+      .run();
+
+    const created = await findProjectById(c.env.DB, projectId);
+    if (created && parsed.data.status === "published") {
+      const flags = getFeatureFlags(c.env);
+      if (flags.webhooks) {
+        await enqueueWebhookEvent(c.env.DB, c.env.WEBHOOK_QUEUE, {
+          ownerUserId: ownerRow.id,
+          eventType: "project.published",
+          payload: { project_id: created.id, slug: created.slug, version: created.version }
+        });
+      }
+    }
+
+    return c.json({ project: created ? serializeProjectDto(created) : null }, 201);
+  }
+);
 
 projectsRoutes.patch("/:id", requireAuth, requireScope("projects:write"), async (c) => {
   const auth = c.get("auth")!;

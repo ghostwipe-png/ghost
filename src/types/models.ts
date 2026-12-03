@@ -5,13 +5,7 @@ export type ReportTargetType = "project" | "comment" | "review" | "user";
 export type ReportReason = "spam" | "harassment" | "copyright" | "malware" | "other";
 export type ReportStatus = "pending" | "dismissed" | "actioned";
 export type NotificationType =
-  | "like"
-  | "comment"
-  | "reply"
-  | "review"
-  | "review_reply"
-  | "follow"
-  | "mention";
+  "like" | "comment" | "reply" | "review" | "review_reply" | "follow" | "mention";
 export type ApiKeyScope = "projects:read" | "projects:write" | "profile:read";
 export type BadgeType = "verified_dev" | "top_reviewer" | "prolific_builder";
 export type WebhookEventType =
