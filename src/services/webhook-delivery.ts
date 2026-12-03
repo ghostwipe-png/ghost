@@ -1,10 +1,12 @@
 import type { D1Database, Queue } from "@cloudflare/workers-types";
 import type { WebhookQueueMessage } from "../env.d";
 import { listActiveWebhooksForEvent, recordWebhookDelivery } from "../db/queries/webhooks";
-import { hmacSha256Hex, randomUuid } from "../lib/crypto";
+import { decryptSecret, hmacSha256Hex, randomUuid } from "../lib/crypto";
 import { nowIso } from "../lib/time";
 import { safeFetchSsrf } from "../lib/url";
 import type { WebhookEventType } from "../types/models";
+
+const MAX_ATTEMPTS = 3;
 
 export async function enqueueWebhookEvent(
   db: D1Database,
@@ -38,10 +40,15 @@ export async function enqueueWebhookEvent(
 export async function deliverWebhookAttempt(
   db: D1Database,
   queue: Queue<WebhookQueueMessage>,
-  msg: WebhookQueueMessage
+  msg: WebhookQueueMessage,
+  encryptionKey?: string
 ): Promise<void> {
   const now = nowIso();
-  const signature = await hmacSha256Hex(msg.secretHash, msg.payloadJson);
+  const unixTs = Math.floor(Date.now() / 1000).toString();
+  const signingKey = await decryptSecret(msg.secretHash, encryptionKey);
+  const signature = await hmacSha256Hex(signingKey, msg.payloadJson);
+  const timestampedSignature = await hmacSha256Hex(signingKey, `${unixTs}.${msg.payloadJson}`);
+
   let statusCode: number | null = null;
   let delivered = false;
 
@@ -51,8 +58,12 @@ export async function deliverWebhookAttempt(
       timeoutMs: 8000,
       headers: {
         "Content-Type": "application/json",
+        "User-Agent": "Ghost-Webhooks/1.1",
         "X-Ghost-Event": msg.eventType,
-        "X-Ghost-Signature": `sha256=${signature}`
+        "X-Ghost-Delivery": msg.deliveryId,
+        "X-Ghost-Timestamp": unixTs,
+        "X-Ghost-Signature": `sha256=${signature}`,
+        "X-Ghost-Signature-256": `t=${unixTs},v1=${timestampedSignature}`
       },
       body: msg.payloadJson
     });
@@ -77,7 +88,10 @@ export async function deliverWebhookAttempt(
     return;
   }
 
-  if (msg.attempt < 3) {
+  const shouldRetry =
+    msg.attempt < MAX_ATTEMPTS && (statusCode === null || statusCode === 429 || statusCode >= 500);
+
+  if (shouldRetry) {
     await recordWebhookDelivery(db, {
       id: msg.deliveryId,
       webhookId: msg.webhookId,

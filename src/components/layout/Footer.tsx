@@ -2,46 +2,44 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto border-t border-slate-800/80 bg-slate-950 text-slate-400">
-      <div className="mx-auto max-w-6xl px-4 pt-12 pb-24 md:pb-12">
-        {/* Top multi-column grid (GitHub-style) */}
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
-          {/* Brand & Edge Status Column */}
-          <div className="lg:col-span-4 space-y-4">
+    <footer className="mt-auto w-full overflow-x-clip border-t border-slate-800/80 bg-slate-950 text-slate-400">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-10 pb-24 md:pb-10">
+        {/* Multi-column GitHub-style footer grid */}
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Brand & Live Status */}
+          <div className="min-w-0 space-y-3 lg:col-span-4">
             <a
               href="/"
-              className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-white"
+              className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-white"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs font-extrabold text-emerald-400">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs font-extrabold text-emerald-400">
                 G
               </span>
               <span>Ghost Platform</span>
             </a>
 
-            <p className="text-xs leading-relaxed text-slate-400 max-w-sm">
-              Edge-native developer showcase, open-source registry, and API gateway engineered for
-              speed, transparency, and verifiable builds.
+            <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+              Edge-native developer showcase, open-source registry, and API gateway built for speed
+              and reliability.
             </p>
 
-            {/* Live system status pill */}
-            <a
-              href="/status"
-              className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>All edge systems operational</span>
-            </a>
+            <div>
+              <a
+                href="/status"
+                className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span>Operational</span>
+              </a>
+            </div>
           </div>
 
-          {/* Platform Column */}
-          <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+          {/* Platform */}
+          <div className="min-w-0 space-y-2.5 lg:col-span-2">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
               Platform
             </h3>
-            <ul className="space-y-2.5 text-xs">
+            <ul className="space-y-2 text-xs">
               <li>
                 <a href="/projects" className="transition hover:text-white">
                   Explore Projects
@@ -70,12 +68,12 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Developers & API Column */}
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+          {/* Developers & API */}
+          <div className="min-w-0 space-y-2.5 lg:col-span-3">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
               Developers &amp; API
             </h3>
-            <ul className="space-y-2.5 text-xs">
+            <ul className="space-y-2 text-xs">
               <li>
                 <a href="/api/v1/openapi.json" className="transition hover:text-white">
                   OpenAPI 3.1 Spec
@@ -104,19 +102,20 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Direct Support & Contact Column */}
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+          {/* Contact & Support */}
+          <div className="min-w-0 space-y-2.5 lg:col-span-3">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
               Contact &amp; Support
             </h3>
-            <ul className="space-y-2.5 text-xs">
+            <ul className="space-y-2 text-xs">
               <li>
                 <a
                   href="mailto:adipotech@gmail.com"
-                  className="group flex items-center gap-2 text-slate-300 transition hover:text-emerald-400"
+                  className="inline-flex max-w-full items-center gap-2 text-slate-300 transition hover:text-emerald-400"
                 >
                   <svg
-                    className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-emerald-400"
+                    style={{ width: "14px", height: "14px", flexShrink: 0 }}
+                    className="text-slate-400"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -132,10 +131,11 @@ export function Footer() {
               <li>
                 <a
                   href="tel:+254112696334"
-                  className="group flex items-center gap-2 text-slate-300 transition hover:text-emerald-400"
+                  className="inline-flex max-w-full items-center gap-2 text-slate-300 transition hover:text-emerald-400"
                 >
                   <svg
-                    className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-emerald-400"
+                    style={{ width: "14px", height: "14px", flexShrink: 0 }}
+                    className="text-slate-400"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -144,16 +144,17 @@ export function Footer() {
                   >
                     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                   </svg>
-                  <span>+254 112 696 334</span>
+                  <span className="truncate">+254 112 696 334</span>
                 </a>
               </li>
               <li>
                 <a
                   href="tel:+254116542282"
-                  className="group flex items-center gap-2 text-slate-300 transition hover:text-emerald-400"
+                  className="inline-flex max-w-full items-center gap-2 text-slate-300 transition hover:text-emerald-400"
                 >
                   <svg
-                    className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-emerald-400"
+                    style={{ width: "14px", height: "14px", flexShrink: 0 }}
+                    className="text-slate-400"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -162,7 +163,7 @@ export function Footer() {
                   >
                     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                   </svg>
-                  <span>+254 116 542 282</span>
+                  <span className="truncate">+254 116 542 282</span>
                 </a>
               </li>
             </ul>
@@ -170,8 +171,8 @@ export function Footer() {
         </div>
 
         {/* Bottom Legal & Utility Bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-900 pt-6 text-xs text-slate-500 sm:flex-row">
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-start">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-slate-900 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="font-medium text-slate-400">
               &copy; {year} Ghost Platform &middot; AdipoTech
             </span>
@@ -189,15 +190,20 @@ export function Footer() {
             </a>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <a
               href="https://github.com/ghostwipe-png"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub"
-              className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-2 text-slate-400 transition hover:border-slate-700 hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-700 hover:text-white"
             >
-              <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+              <svg
+                style={{ width: "16px", height: "16px", flexShrink: 0 }}
+                className="fill-current"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   fill-rule="evenodd"
                   clip-rule="evenodd"
@@ -208,7 +214,7 @@ export function Footer() {
             <button
               type="button"
               onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-              className="rounded-lg border border-slate-800/80 bg-slate-900/60 px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-white"
+              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
             >
               Top &uarr;
             </button>

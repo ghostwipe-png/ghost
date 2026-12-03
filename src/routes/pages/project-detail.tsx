@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import type { Env } from "../../env.d";
-import { findProjectBySlug } from "../../db/queries/projects";
+import { findProjectBySlug, recordProjectViewAndDailyRollup } from "../../db/queries/projects";
 import { listReviewsByProject } from "../../db/queries/reviews";
 import { listCommentsByProject } from "../../db/queries/comments";
 import { getUnreadNotificationCount } from "../../db/queries/notifications";
 import { notFound } from "../../lib/errors";
+import { randomUuid } from "../../lib/crypto";
+import { nowIso } from "../../lib/time";
+import { evaluateProjectViewDedupe } from "../../lib/view-dedupe";
 import type { AuthContext } from "../../middleware/auth";
 import { renderMarkdown } from "../../services/markdown";
 import { Layout } from "../../ui/components/Layout";
@@ -27,6 +30,36 @@ projectDetailPageRoutes.get("/projects/:slug", async (c) => {
   if (project.visibility !== "public" || project.status !== "published") {
     if (!isOwnerOrAdmin) throw notFound("Project not found");
   }
+
+  const envRecord = c.env as unknown as Record<string, unknown>;
+  const kv =
+    (envRecord.KV as Parameters<typeof evaluateProjectViewDedupe>[0]["kv"]) ??
+    (envRecord.RATE_LIMIT_KV as Parameters<typeof evaluateProjectViewDedupe>[0]["kv"]) ??
+    undefined;
+
+  c.executionCtx.waitUntil(
+    (async () => {
+      try {
+        const dedupe = await evaluateProjectViewDedupe({
+          kv,
+          projectId: project.id,
+          request: c.req.raw,
+          userId: viewer?.id ?? null
+        });
+        if (!dedupe.shouldRecord) return;
+
+        await recordProjectViewAndDailyRollup(c.env.DB, {
+          viewId: randomUuid(),
+          projectId: project.id,
+          viewerHash: dedupe.viewerHash,
+          dayUtc: dedupe.dayUtc,
+          now: nowIso()
+        });
+      } catch {
+        // Non-blocking telemetry: never fail page rendering on analytics errors
+      }
+    })()
+  );
 
   const unread = viewer ? await getUnreadNotificationCount(c.env.DB, viewer.id) : 0;
   const reviews = await listReviewsByProject(c.env.DB, project.id, "newest");
@@ -59,6 +92,8 @@ projectDetailPageRoutes.get("/projects/:slug", async (c) => {
               <span>{project.category}</span>
               <span>•</span>
               <span className="font-mono">v{project.version}</span>
+              <span>•</span>
+              <span>{project.view_count} views</span>
             </div>
             <h1 className="text-3xl font-bold text-white">{project.title}</h1>
             <p className="text-base text-slate-300">{project.tagline}</p>

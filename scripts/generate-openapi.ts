@@ -1,14 +1,29 @@
-import fs from "node:fs";
-import path from "node:path";
+import { GHOST_OPENAPI_SPEC } from "../src/config/openapi-spec";
 
-const specPath = path.resolve("docs/openapi.yaml");
-if (!fs.existsSync(specPath)) {
-  console.error("Missing docs/openapi.yaml");
-  process.exit(1);
+declare const process: {
+  cwd(): string;
+};
+
+interface FsLike {
+  mkdirSync(dirPath: string, options?: { recursive?: boolean }): void;
+  writeFileSync(filePath: string, data: string, encoding?: string): void;
 }
-const content = fs.readFileSync(specPath, "utf8");
-if (!content.includes("openapi: 3.1.0")) {
-  console.error("docs/openapi.yaml must declare openapi: 3.1.0");
-  process.exit(1);
+
+const req = (globalThis as { require?: (id: string) => FsLike }).require;
+if (typeof req !== "function") {
+  throw new Error("Filesystem module unavailable in this runtime");
 }
-console.log("Verified OpenAPI 3.1 spec at docs/openapi.yaml");
+
+const fs = req("node:fs");
+const cwd =
+  typeof process !== "undefined" && typeof process.cwd === "function" ? process.cwd() : ".";
+const docsDir = `${cwd.replace(/\\/g, "/").replace(/\/+$/, "")}/docs`;
+
+fs.mkdirSync(docsDir, { recursive: true });
+fs.writeFileSync(
+  `${docsDir}/openapi.yaml`,
+  `${JSON.stringify(GHOST_OPENAPI_SPEC, null, 2)}\n`,
+  "utf8"
+);
+
+console.log("Generated docs/openapi.yaml from GHOST_OPENAPI_SPEC");

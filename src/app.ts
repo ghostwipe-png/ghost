@@ -54,6 +54,8 @@ import { githubReposPageRoutes } from "./routes/pages/github-repos";
 import { authLoginPageRoutes } from "./routes/pages/auth-login";
 import { authSignupPageRoutes } from "./routes/pages/auth-signup";
 import { authResetPageRoutes } from "./routes/pages/auth-reset";
+import { badgeRoutes } from "./routes/badge";
+import { llmsRoutes } from "./routes/llms";
 
 export function createApp() {
   const app = new Hono<{
@@ -159,6 +161,8 @@ export function createApp() {
   app.route("/", authLoginPageRoutes);
   app.route("/", authSignupPageRoutes);
   app.route("/", authResetPageRoutes);
+  app.route("/", badgeRoutes);
+  app.route("/", llmsRoutes);
 
   app.get("/favicon.ico", (c) => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#020617"/><circle cx="16" cy="16" r="7" fill="#34d399"/></svg>`;
