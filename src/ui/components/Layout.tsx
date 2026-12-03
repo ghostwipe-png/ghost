@@ -31,9 +31,14 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
     <html lang="en" className="dark">
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>{title}</title>
         <meta name="description" content={description} />
+        <meta name="theme-color" content="#020617" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
         <link rel="stylesheet" href="/styles.css" />
         <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
@@ -81,7 +86,16 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
               </nav>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                data-pwa-install-btn
+                onclick="window.ghostInstallPwa && window.ghostInstallPwa()"
+                className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-900 border border-slate-700 hover:border-emerald-500/60 text-emerald-300 transition"
+              >
+                Install App
+              </button>
+
               {user ? (
                 <>
                   <a
@@ -129,9 +143,9 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           </div>
         </header>
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">{children}</main>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-8 pb-24 md:pb-8">{children}</main>
 
-        <footer className="border-t border-slate-900 py-8 text-center text-xs text-slate-500">
+        <footer className="border-t border-slate-900 pt-8 pb-24 md:pb-8 text-center text-xs text-slate-500">
           <div className="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4">
             <span>Ghost Edge Developer Platform</span>
             <div className="flex items-center gap-4">
@@ -145,12 +159,62 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           </div>
         </footer>
 
+        {/* Android PWA bottom navigation */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/90 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        >
+          <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2 text-xs font-medium text-slate-300">
+            <a href="/" className="px-3 py-1.5 rounded-lg hover:text-white">
+              Explore
+            </a>
+            {user ? (
+              <>
+                <a href="/studio" className="px-3 py-1.5 rounded-lg hover:text-white">
+                  Studio
+                </a>
+                <a href="/bookmarks" className="px-3 py-1.5 rounded-lg hover:text-white">
+                  Bookmarks
+                </a>
+                <a href="/notifications" className="px-3 py-1.5 rounded-lg hover:text-white">
+                  Alerts
+                </a>
+              </>
+            ) : (
+              <>
+                <a href="/login" className="px-3 py-1.5 rounded-lg hover:text-white">
+                  Sign in
+                </a>
+                <a href="/signup" className="px-3 py-1.5 rounded-lg hover:text-white">
+                  Sign up
+                </a>
+              </>
+            )}
+          </div>
+        </nav>
+
         <ReportModal />
         <ToastHost />
 
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              (function () {
+                const isStandalone =
+                  window.matchMedia('(display-mode: standalone)').matches ||
+                  window.navigator.standalone === true;
+                if (isStandalone) {
+                  document.querySelectorAll('[data-pwa-install-btn]').forEach(function (btn) {
+                    btn.classList.add('hidden');
+                  });
+                }
+                document.addEventListener('ghost:pwa-installed', function () {
+                  document.querySelectorAll('[data-pwa-install-btn]').forEach(function (btn) {
+                    btn.classList.add('hidden');
+                  });
+                });
+              })();
+
               function ghostGetCsrfToken() {
                 const names = ['__Host-ghost_csrf', 'ghost_csrf'];
                 for (const part of document.cookie.split(';')) {
