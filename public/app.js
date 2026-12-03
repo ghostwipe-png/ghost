@@ -19,14 +19,14 @@
   window.ghostToast = showToast;
 
   // HTMX CSRF header injection for same-origin mutations
-  document.body.addEventListener("htmx:configRequest", function (evt) {
+  document.addEventListener("htmx:configRequest", function (evt) {
     const verb = (evt.detail.verb || "").toUpperCase();
     if (["POST", "PUT", "PATCH", "DELETE"].includes(verb)) {
       evt.detail.headers["X-Requested-With"] = "XMLHttpRequest";
     }
   });
 
-  document.body.addEventListener("htmx:responseError", function (evt) {
+  document.addEventListener("htmx:responseError", function (evt) {
     try {
       const parsed = JSON.parse(evt.detail.xhr.responseText || "{}");
       showToast(parsed.error || "Request failed", true);
@@ -129,4 +129,64 @@
       onComplete(confirmData.url);
     }
   };
+
+  // PWA install prompt & standalone display handling (Android-friendly)
+  let deferredInstallPrompt = null;
+
+  window.addEventListener("beforeinstallprompt", function (evt) {
+    evt.preventDefault();
+    deferredInstallPrompt = evt;
+    document.documentElement.dataset.pwaInstallable = "true";
+    document.dispatchEvent(new CustomEvent("ghost:pwa-install-available"));
+  });
+
+  window.addEventListener("appinstalled", function () {
+    deferredInstallPrompt = null;
+    document.documentElement.dataset.pwaInstallable = "false";
+    showToast("Ghost installed on device", false);
+    document.dispatchEvent(new CustomEvent("ghost:pwa-installed"));
+  });
+
+  window.ghostInstallPwa = async function () {
+    if (!deferredInstallPrompt) {
+      showToast("Use browser menu to add Ghost to Home screen", false);
+      return false;
+    }
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.documentElement.dataset.pwaInstallable = "false";
+    if (choice && choice.outcome === "accepted") {
+      showToast("Installing Ghost...", false);
+      return true;
+    }
+    return false;
+  };
+
+  // Connectivity state
+  function syncNetworkState() {
+    const online = navigator.onLine;
+    document.documentElement.dataset.online = online ? "true" : "false";
+  }
+
+  window.addEventListener("offline", function () {
+    syncNetworkState();
+    showToast("You are offline — cached views remain available", true);
+  });
+
+  window.addEventListener("online", function () {
+    syncNetworkState();
+    showToast("Back online", false);
+  });
+
+  syncNetworkState();
+
+  // Register Service Worker for root scope
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function (err) {
+        console.error("Service worker registration failed:", err);
+      });
+    });
+  }
 })();
