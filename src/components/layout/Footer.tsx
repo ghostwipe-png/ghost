@@ -13,7 +13,7 @@ export function Footer() {
             OpenAPI
           </a>
           <a href="/offline" class="transition hover:text-slate-200">
-            Offline mode
+            Offline Mode
           </a>
         </div>
       </div>
