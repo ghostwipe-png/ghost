@@ -70,6 +70,13 @@ authRoutes.post(
       now
     });
 
+    await c.env.DB.prepare(
+      `UPDATE users SET auth_provider = 'password', updated_at = ? WHERE id = ?`
+    )
+      .bind(now, userId)
+      .run()
+      .catch(() => {});
+
     const verifyToken = await issueEmailToken(c.env.DB, { userId, type: "verify" });
     await dispatchTransactionalEmail(c.env, {
       kind: "verify",
@@ -135,6 +142,14 @@ authRoutes.post(
     if (user.banned_at) {
       throw unauthorized("Account is banned");
     }
+
+    const now = nowIso();
+    await c.env.DB.prepare(
+      `UPDATE users SET auth_provider = 'password', updated_at = ? WHERE id = ?`
+    )
+      .bind(now, user.id)
+      .run()
+      .catch(() => {});
 
     const ipHash = await hashClientIp(c.req.raw.headers, c.env.IP_HASH_SALT);
     const sess = await createSession(c.env.DB, {

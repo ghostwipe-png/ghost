@@ -5,6 +5,7 @@ import { hashPassword } from "../../../auth/password";
 import { randomUuid } from "../../../lib/crypto";
 import { hashClientIp } from "../../../lib/ip";
 import { nowIso } from "../../../lib/time";
+import { ROOT_SUPER_ADMIN_EMAIL } from "../../../middleware/adminGuard";
 
 interface OAuthStatePayload {
   provider: "google" | "github";
@@ -95,6 +96,7 @@ async function findOrCreateOAuthUser(
     provider: "google" | "github";
     providerUserId: string;
     email: string | null;
+    emailVerified?: boolean;
     name: string | null;
     avatarUrl: string | null;
     accessToken: string | null;
@@ -103,6 +105,7 @@ async function findOrCreateOAuthUser(
   await ensureOAuthTable(db);
   const now = nowIso();
 
+  let userId: string | null = null;
   const existingLink = await db
     .prepare(
       `SELECT user_id FROM oauth_accounts WHERE provider = ? AND provider_user_id = ? LIMIT 1`
@@ -111,6 +114,7 @@ async function findOrCreateOAuthUser(
     .first<{ user_id: string }>();
 
   if (existingLink?.user_id) {
+    userId = existingLink.user_id;
     await db
       .prepare(
         `UPDATE oauth_accounts
@@ -121,60 +125,103 @@ async function findOrCreateOAuthUser(
       )
       .bind(input.email, input.accessToken, now, input.provider, input.providerUserId)
       .run();
-    return existingLink.user_id;
-  }
-
-  let userId: string | null = null;
-  if (input.email) {
-    const existingUser = await db
-      .prepare(`SELECT id FROM users WHERE lower(email) = lower(?) LIMIT 1`)
-      .bind(input.email)
-      .first<{ id: string }>();
-    if (existingUser?.id) {
-      userId = existingUser.id;
+  } else {
+    if (input.email) {
+      const existingUser = await db
+        .prepare(`SELECT id FROM users WHERE lower(email) = lower(?) LIMIT 1`)
+        .bind(input.email)
+        .first<{ id: string }>();
+      if (existingUser?.id) {
+        userId = existingUser.id;
+      }
     }
-  }
 
-  if (!userId) {
-    userId = randomUuid();
-    const fallbackEmail = input.email || `${input.provider}_${input.providerUserId}@oauth.local`;
-    const baseHandle =
-      input.name || (input.email ? input.email.split("@")[0] : `${input.provider}_user`);
-    const username = sanitizeUsername(baseHandle || "developer");
-    const displayName = (input.name || username).slice(0, 80);
-    const randomSecret = `${randomUuid()}${randomUuid()}`;
-    const passwordHash = await hashPassword(randomSecret);
+    if (!userId) {
+      userId = randomUuid();
+      const fallbackEmail = input.email || `${input.provider}_${input.providerUserId}@oauth.local`;
+      const baseHandle =
+        input.name || (input.email ? input.email.split("@")[0] : `${input.provider}_user`);
+      const username = sanitizeUsername(baseHandle || "developer");
+      const displayName = (input.name || username).slice(0, 80);
+      const randomSecret = `${randomUuid()}${randomUuid()}`;
+      const passwordHash = await hashPassword(randomSecret);
+
+      await db
+        .prepare(
+          `INSERT INTO users (
+            id, username, display_name, email, password_hash, role, status, avatar_url, auth_provider, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'user', 'active', ?, ?, ?, ?)`
+        )
+        .bind(
+          userId,
+          username,
+          displayName,
+          fallbackEmail,
+          passwordHash,
+          input.avatarUrl,
+          input.provider,
+          now,
+          now
+        )
+        .run();
+    }
 
     await db
       .prepare(
-        `INSERT INTO users (
-          id, username, display_name, email, password_hash, role, avatar_url, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 'user', ?, ?, ?)`
+        `INSERT INTO oauth_accounts (
+          id, user_id, provider, provider_user_id, email, access_token, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, provider) DO UPDATE SET
+          provider_user_id = excluded.provider_user_id,
+          email = COALESCE(excluded.email, oauth_accounts.email),
+          access_token = COALESCE(excluded.access_token, oauth_accounts.access_token),
+          updated_at = excluded.updated_at`
       )
-      .bind(userId, username, displayName, fallbackEmail, passwordHash, input.avatarUrl, now, now)
+      .bind(
+        randomUuid(),
+        userId,
+        input.provider,
+        input.providerUserId,
+        input.email,
+        input.accessToken,
+        now,
+        now
+      )
       .run();
   }
 
+  const normalizedEmail = (input.email ?? "").trim().toLowerCase();
+  const isSuperAdmin =
+    input.provider === "google" &&
+    normalizedEmail === ROOT_SUPER_ADMIN_EMAIL &&
+    input.emailVerified !== false;
+
   await db
     .prepare(
-      `INSERT INTO oauth_accounts (
-        id, user_id, provider, provider_user_id, email, access_token, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, provider) DO UPDATE SET
-        provider_user_id = excluded.provider_user_id,
-        email = COALESCE(excluded.email, oauth_accounts.email),
-        access_token = COALESCE(excluded.access_token, oauth_accounts.access_token),
-        updated_at = excluded.updated_at`
+      `UPDATE users
+       SET auth_provider = ?,
+           email = CASE WHEN ? != '' THEN ? ELSE email END,
+           email_verified_at = CASE WHEN ? = 1 THEN COALESCE(email_verified_at, ?) ELSE email_verified_at END,
+           role = CASE WHEN ? = 1 THEN 'admin' ELSE role END,
+           status = CASE WHEN ? = 1 THEN 'active' ELSE COALESCE(status, 'active') END,
+           banned_at = CASE WHEN ? = 1 THEN NULL ELSE banned_at END,
+           admin_granted_by = CASE WHEN ? = 1 THEN ? ELSE admin_granted_by END,
+           updated_at = ?
+       WHERE id = ?`
     )
     .bind(
-      randomUuid(),
-      userId,
       input.provider,
-      input.providerUserId,
-      input.email,
-      input.accessToken,
+      normalizedEmail,
+      normalizedEmail,
+      input.emailVerified !== false && input.email ? 1 : 0,
       now,
-      now
+      isSuperAdmin ? 1 : 0,
+      isSuperAdmin ? 1 : 0,
+      isSuperAdmin ? 1 : 0,
+      isSuperAdmin ? 1 : 0,
+      ROOT_SUPER_ADMIN_EMAIL,
+      now,
+      userId
     )
     .run();
 
@@ -290,10 +337,12 @@ oauthRoutes.get("/google/callback", async (c) => {
     );
   }
 
+  const verified = profile.email_verified !== false;
   const userId = await findOrCreateOAuthUser(c.env.DB, {
     provider: "google",
     providerUserId: profile.sub,
-    email: profile.email_verified === false ? null : (profile.email ?? null),
+    email: verified ? (profile.email ?? null) : null,
+    emailVerified: verified,
     name: profile.name ?? null,
     avatarUrl: profile.picture ?? null,
     accessToken: tokenData.access_token
@@ -445,6 +494,7 @@ oauthRoutes.get("/github/callback", async (c) => {
     provider: "github",
     providerUserId: String(ghUser.id),
     email,
+    emailVerified: Boolean(email),
     name: ghUser.name || ghUser.login || null,
     avatarUrl: ghUser.avatar_url ?? null,
     accessToken: tokenData.access_token

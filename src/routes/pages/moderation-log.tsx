@@ -10,6 +10,10 @@ export const moderationLogPageRoutes = new Hono<{
   Variables: { auth?: AuthContext };
 }>();
 
+moderationLogPageRoutes.get("/moderation-log", (c) => {
+  return c.redirect("/moderation/log", 302);
+});
+
 moderationLogPageRoutes.get("/moderation/log", requireAuth, async (c) => {
   const user = c.get("auth")!.user;
   const unread = await getUnreadNotificationCount(c.env.DB, user.id);

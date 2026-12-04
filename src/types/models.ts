@@ -11,6 +11,7 @@ export type BadgeType = "verified_dev" | "top_reviewer" | "prolific_builder";
 export type WebhookEventType =
   | "project.published"
   | "project.updated"
+  | "project.released"
   | "review.created"
   | "comment.created"
   | "donation.clicked"

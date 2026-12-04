@@ -15,6 +15,7 @@ import { RatingBars } from "../../ui/components/RatingBars";
 import { ReviewCard } from "../../ui/components/ReviewCard";
 import { CommentTree } from "../../ui/components/CommentTree";
 import { BookmarkButton } from "../../ui/components/BookmarkButton";
+import { renderProjectDiscoveryWorkbench } from "../../components/project-discovery-workbench";
 
 export const projectDetailPageRoutes = new Hono<{
   Bindings: Env;
@@ -129,6 +130,14 @@ projectDetailPageRoutes.get("/projects/:slug", async (c) => {
                   Live Demo ↗
                 </a>
               )}
+              <a
+                href={`/api/v1/projects/${project.id}/releases.md`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 text-emerald-300 font-mono"
+              >
+                releases.md ↗
+              </a>
               <button
                 type="button"
                 onclick={`window.openReportModal('project','${project.id}')`}
@@ -152,6 +161,16 @@ projectDetailPageRoutes.get("/projects/:slug", async (c) => {
           <article
             className="prose-ghost rounded-2xl bg-slate-900/60 border border-slate-800 p-6"
             dangerouslySetInnerHTML={{ __html: bodyHtml }}
+          />
+
+          <div
+            dangerouslySetInnerHTML={{
+              __html: renderProjectDiscoveryWorkbench({
+                projectId: project.id,
+                projectSlug: project.slug,
+                currentVersion: project.version
+              })
+            }}
           />
 
           <section className="space-y-4">

@@ -23,10 +23,23 @@ studioPageRoutes.get("/studio", requireAuth, async (c) => {
         <div>
           <h1 className="text-2xl font-bold text-white">Creator Studio</h1>
           <p className="text-sm text-slate-400">
-            Manage drafts, published releases, versions, and GitHub imports.
+            Manage drafts, published releases, versions, gate checks, cache purges, and GitHub
+            imports.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span
+            id="studio-quota-pill"
+            className="px-3 py-1.5 rounded-xl text-xs font-mono bg-slate-900 text-slate-300 border border-slate-800"
+          >
+            Quota: checking…
+          </span>
+          <a
+            href="/status"
+            className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600"
+          >
+            Status &amp; Diagnostics
+          </a>
           <a
             href="/studio/new#github-repos-panel"
             className="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700"
@@ -42,37 +55,277 @@ studioPageRoutes.get("/studio", requireAuth, async (c) => {
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {mine.map((p) => (
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-4 flex items-center justify-between gap-4">
-            <div>
-              <a
-                href={`/projects/${p.slug}`}
-                className="font-semibold text-white hover:text-emerald-400"
-              >
-                {p.title}
-              </a>
-              <div className="text-xs text-slate-400 mt-0.5">
-                {p.status} • {p.visibility} • v{p.version} • ♥ {p.like_count}
+          <div
+            data-project-card={p.id}
+            className="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <a
+                  href={`/projects/${p.slug}`}
+                  className="font-semibold text-white hover:text-emerald-400"
+                >
+                  {p.title}
+                </a>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  {p.status} • {p.visibility} • <span data-version-label={p.id}>v{p.version}</span>{" "}
+                  • ♥ {p.like_count}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  data-toggle-gate={p.id}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/20"
+                >
+                  Release Gate
+                </button>
+                <button
+                  type="button"
+                  data-purge-cache={p.id}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700"
+                >
+                  Purge Cache
+                </button>
+                <a
+                  href={`/api/v1/projects/${p.id}/releases.md`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-slate-950 text-slate-300 border border-slate-700 hover:border-slate-500"
+                >
+                  releases.md
+                </a>
+                <a
+                  href={`/projects/${p.slug}/edit`}
+                  className="px-3 py-1.5 rounded-lg text-xs bg-slate-950 text-slate-300 border border-slate-700 hover:border-slate-500"
+                >
+                  Edit
+                </a>
+                <a
+                  href={`/projects/${p.slug}`}
+                  className="px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700"
+                >
+                  Open
+                </a>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <a
-                href={`/projects/${p.slug}/edit`}
-                className="px-3 py-1.5 rounded-lg text-xs bg-slate-950 text-slate-300 border border-slate-700 hover:border-slate-500"
-              >
-                Edit
-              </a>
-              <a
-                href={`/projects/${p.slug}`}
-                className="px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-200 hover:bg-slate-700"
-              >
-                Open
-              </a>
+
+            {/* Collapsible Release Gate & Rollback Drawer */}
+            <div
+              data-gate-drawer={p.id}
+              className="hidden rounded-xl bg-slate-950 border border-slate-800/90 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Release Gate &amp; Rollback — {p.title}
+                </span>
+                <button
+                  type="button"
+                  data-rollback-btn={p.id}
+                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-300 border border-rose-500/20 hover:bg-rose-500/20"
+                >
+                  Rollback Previous
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  data-gate-version={p.id}
+                  placeholder="Next version (e.g. 1.2.0)"
+                  className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                />
+                <label className="flex items-center gap-2 text-xs text-slate-300 px-1">
+                  <input
+                    type="checkbox"
+                    data-gate-breaking={p.id}
+                    className="rounded accent-amber-400"
+                  />
+                  Breaking change
+                </label>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    data-gate-check={p.id}
+                    className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700"
+                  >
+                    Dry-Run Gate
+                  </button>
+                  <button
+                    type="button"
+                    data-gate-promote={p.id}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+                  >
+                    Promote
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                rows={2}
+                data-gate-changelog={p.id}
+                placeholder="Changelog notes (at least 8 characters)..."
+                className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+              />
+
+              <div
+                data-gate-result={p.id}
+                className="hidden rounded-lg bg-slate-900/90 border border-slate-800 p-3 text-xs text-slate-200 space-y-1"
+              />
             </div>
           </div>
         ))}
       </div>
+
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `
+            function getStudioCsrf() {
+              const names = ['__Host-ghost_csrf', 'ghost_csrf'];
+              for (const part of document.cookie.split(';')) {
+                const idx = part.indexOf('=');
+                if (idx === -1) continue;
+                const k = part.slice(0, idx).trim();
+                if (names.includes(k)) return decodeURIComponent(part.slice(idx + 1).trim());
+              }
+              return '';
+            }
+
+            async function loadStudioQuota() {
+              const pill = document.getElementById('studio-quota-pill');
+              if (!pill) return;
+              try {
+                const res = await fetch('/api/v1/status/quotas');
+                if (!res.ok) return;
+                const data = await res.json();
+                const q = data?.quota;
+                if (q && typeof q.remaining === 'number' && typeof q.limit_per_minute === 'number') {
+                  pill.textContent = 'Quota: ' + q.remaining + '/' + q.limit_per_minute + '/m';
+                }
+              } catch {}
+            }
+            loadStudioQuota();
+
+            document.querySelectorAll('[data-toggle-gate]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-toggle-gate');
+                const drawer = document.querySelector('[data-gate-drawer="' + id + '"]');
+                if (drawer) drawer.classList.toggle('hidden');
+              });
+            });
+
+            document.querySelectorAll('[data-purge-cache]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-purge-cache');
+                const csrf = getStudioCsrf();
+                const res = await fetch('/api/v1/projects/' + encodeURIComponent(id) + '/cache/purge', {
+                  method: 'POST',
+                  headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrf ? { 'x-csrf-token': csrf } : {})
+                  }
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                  window.ghostToast('Edge cache purged (' + (Array.isArray(data.purged) ? data.purged.length : 0) + ' keys)', false);
+                } else {
+                  window.ghostToast(data?.error?.message || data?.message || 'Cache purge failed', true);
+                }
+                loadStudioQuota();
+              });
+            });
+
+            async function runProjectGate(projectId, promote) {
+              const versionEl = document.querySelector('[data-gate-version="' + projectId + '"]');
+              const breakingEl = document.querySelector('[data-gate-breaking="' + projectId + '"]');
+              const changelogEl = document.querySelector('[data-gate-changelog="' + projectId + '"]');
+              const resultEl = document.querySelector('[data-gate-result="' + projectId + '"]');
+              const csrf = getStudioCsrf();
+
+              const res = await fetch('/api/v1/projects/' + encodeURIComponent(projectId) + '/releases/gate', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Requested-With': 'XMLHttpRequest',
+                  ...(csrf ? { 'x-csrf-token': csrf } : {})
+                },
+                body: JSON.stringify({
+                  version: versionEl ? versionEl.value : '',
+                  changelog: changelogEl ? changelogEl.value : '',
+                  breaking: breakingEl ? Boolean(breakingEl.checked) : false,
+                  promote
+                })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (resultEl) {
+                resultEl.classList.remove('hidden');
+                const checks = Array.isArray(data.checks)
+                  ? data.checks.map((c) => (c.passed ? '✓ ' : '✕ ') + c.name + ': ' + c.detail)
+                  : [data?.error?.message || data?.message || 'Gate evaluation finished'];
+                const header = data.promoted
+                  ? 'Promoted v' + (data.release?.version || '')
+                  : data.gate_passed
+                    ? 'Gate passed (dry-run)'
+                    : 'Gate blocked';
+                resultEl.innerHTML =
+                  '<div class="font-semibold ' + (data.gate_passed ? 'text-emerald-400' : 'text-rose-300') + '">' + header + '</div>' +
+                  '<ul class="list-disc pl-4 space-y-0.5 text-slate-300">' +
+                  checks.map((line) => '<li>' + line + '</li>').join('') +
+                  '</ul>';
+              }
+              if (data.promoted && data.release?.version) {
+                const verLabel = document.querySelector('[data-version-label="' + projectId + '"]');
+                if (verLabel) verLabel.textContent = 'v' + data.release.version;
+                if (versionEl) versionEl.value = '';
+                if (changelogEl) changelogEl.value = '';
+                window.ghostToast('Released v' + data.release.version, false);
+              }
+              loadStudioQuota();
+            }
+
+            document.querySelectorAll('[data-gate-check]').forEach((btn) => {
+              btn.addEventListener('click', () => runProjectGate(btn.getAttribute('data-gate-check'), false));
+            });
+
+            document.querySelectorAll('[data-gate-promote]').forEach((btn) => {
+              btn.addEventListener('click', () => runProjectGate(btn.getAttribute('data-gate-promote'), true));
+            });
+
+            document.querySelectorAll('[data-rollback-btn]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const projectId = btn.getAttribute('data-rollback-btn');
+                const resultEl = document.querySelector('[data-gate-result="' + projectId + '"]');
+                const csrf = getStudioCsrf();
+                const res = await fetch('/api/v1/projects/' + encodeURIComponent(projectId) + '/releases/rollback', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrf ? { 'x-csrf-token': csrf } : {})
+                  },
+                  body: JSON.stringify({})
+                });
+                const data = await res.json().catch(() => ({}));
+                if (resultEl) {
+                  resultEl.classList.remove('hidden');
+                  resultEl.textContent = res.ok && data.rolled_back_to
+                    ? 'Rolled back to v' + data.rolled_back_to
+                    : (data?.error?.message || data?.message || 'Rollback failed');
+                }
+                if (res.ok && data.rolled_back_to) {
+                  const verLabel = document.querySelector('[data-version-label="' + projectId + '"]');
+                  if (verLabel) verLabel.textContent = 'v' + data.rolled_back_to;
+                  window.ghostToast('Rolled back to v' + data.rolled_back_to, false);
+                } else {
+                  window.ghostToast(data?.error?.message || data?.message || 'Rollback failed', true);
+                }
+              });
+            });
+          `
+        }}
+      />
     </Layout>
   );
 });

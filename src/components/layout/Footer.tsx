@@ -2,9 +2,9 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-auto w-full overflow-x-clip border-t border-slate-800/80 bg-slate-950 text-slate-400">
+    <footer className="mt-auto w-full overflow-x-clip bg-slate-900 text-slate-400">
       <div className="mx-auto w-full max-w-6xl px-4 pt-10 pb-24 md:pb-10">
-        {/* Multi-column GitHub-style footer grid */}
+        {/* Multi-column footer grid */}
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
           {/* Brand & Live Status */}
           <div className="min-w-0 space-y-3 lg:col-span-4">
@@ -12,7 +12,7 @@ export function Footer() {
               href="/"
               className="inline-flex items-center gap-2 text-sm font-bold tracking-tight text-white"
             >
-              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10 text-xs font-extrabold text-emerald-400">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-xs font-extrabold text-emerald-400">
                 G
               </span>
               <span>Ghost Platform</span>
@@ -26,7 +26,7 @@ export function Footer() {
             <div>
               <a
                 href="/status"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-3 py-1 text-xs font-medium text-slate-300 transition hover:text-white"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
                 <span>Operational</span>
@@ -171,7 +171,7 @@ export function Footer() {
         </div>
 
         {/* Bottom Legal & Utility Bar */}
-        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-slate-900 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="font-medium text-slate-400">
               &copy; {year} Ghost Platform &middot; AdipoTech
@@ -196,7 +196,7 @@ export function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-700 hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-950 text-slate-300 transition hover:text-white"
             >
               <svg
                 style={{ width: "16px", height: "16px", flexShrink: 0 }}
@@ -214,7 +214,7 @@ export function Footer() {
             <button
               type="button"
               onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-              className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
+              className="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:text-white"
             >
               Top &uarr;
             </button>
